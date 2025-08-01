@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Virtual Pet: Moco</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+            padding-top: 2rem;
+        }
+
+        #pet-container {
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            cursor: pointer;
+            transition: transform 0.5s ease-in-out;
+            will-change: transform;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #pet-text {
+            font-size: 5rem; /* Emoji grande */
+            line-height: 1;
+            text-align: center;
+            user-select: none;
+            transition: transform 0.2s ease-in-out;
+        }
+
+        .pet-reaction {
+            position: absolute;
+            font-size: 2rem;
+            opacity: 0;
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+            pointer-events: none;
+            z-index: 20;
+        }
+        
+        .fade-in-out {
+            animation: fade-in-out 1.5s forwards;
+        }
+
+        @keyframes fade-in-out {
+            0% { opacity: 0; transform: translateY(0); }
+            30% { opacity: 1; transform: translateY(-20px); }
+            70% { opacity: 1; transform: translateY(-40px); }
+            100% { opacity: 0; transform: translateY(-60px); }
+        }
+        
+        #controls {
+            position: fixed;
+            bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 9999px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 50;
+        }
+
+        .action-button {
+            padding: 1rem 2rem;
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: white;
+            border-radius: 9999px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            background-image: linear-gradient(to right, #fbbf24, #f97316);
+            box-shadow: 0 4px 6px rgba(249, 115, 22, 0.3);
+            border: none;
+            cursor: pointer;
+        }
+
+        .action-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(249, 115, 22, 0.5);
+        }
+
+        .action-button:active {
+            transform: translateY(0);
+            box-shadow: 2px 4px rgba(249, 115, 22, 0.3);
+        }
+        
+        /* Mobile adjustments */
+        @media (max-width: 640px) {
+            #controls {
+                flex-direction: column;
+                gap: 0.5rem;
+                bottom: 1rem;
+                width: 90%;
+            }
+            .action-button {
+                width: 100%;
+                padding: 0.75rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Título de la aplicación -->
+    <h1 class="text-3xl font-bold text-gray-800 mb-8">My Virtual Pet: Moco</h1>
+    
+    <!-- Contenedor de la mascota. Su posición se maneja con JavaScript -->
+    <div id="pet-container" class="transition-all duration-1000 ease-in-out">
+        <!-- Texto de Moco, ahora es un emoji -->
+        <div id="pet-text">😺</div>
+    </div>
+    
+    <!-- Contenedor para las reacciones visuales como emojis flotantes -->
+    <div id="reaction-container"></div>
+    
+    <!-- Contenedor de botones de control -->
+    <div id="controls">
+        <button id="feed-btn" class="action-button bg-yellow-500 hover:bg-yellow-600">Feed Moco</button>
+        <button id="pet-btn" class="action-button bg-pink-500 hover:bg-pink-600">Pet Moco</button>
+        <button id="touch-btn" class="action-button bg-blue-500 hover:bg-blue-600">Touch Moco</button>
+    </div>
+
+    <!-- Script para la lógica de la mascota -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const petContainer = document.getElementById('pet-container');
+            const petText = document.getElementById('pet-text');
+            const reactionContainer = document.getElementById('reaction-container');
+            const feedBtn = document.getElementById('feed-btn');
+            const petBtn = document.getElementById('pet-btn');
+            const touchBtn = document.getElementById('touch-btn');
+
+            let autoMoveInterval;
+            let isDragging = false;
+            let isInteracting = false;
+            let interactionTimeout;
+            const titleHeight = document.querySelector('h1').offsetHeight;
+            const controlsHeight = document.getElementById('controls').offsetHeight;
+
+            // Función para actualizar el estado de Moco con un solo emoji
+            function updateMocoState(state) {
+                let emoji = '😺';
+                switch(state) {
+                    case 'feed':
+                        emoji = '😸';
+                        break;
+                    case 'pet':
+                        emoji = '😻';
+                        break;
+                    case 'touch':
+                        emoji = '🙀';
+                        break;
+                    default: // 'normal'
+                        emoji = '😺';
+                        break;
+                }
+                petText.textContent = emoji;
+            }
+
+            // Función para mostrar una reacción visual (emoji flotante)
+            function showReaction(emoji) {
+                const reaction = document.createElement('span');
+                reaction.textContent = emoji;
+                reaction.classList.add('pet-reaction', 'fade-in-out');
+                
+                const petRect = petContainer.getBoundingClientRect();
+                reaction.style.left = `${petRect.left + petRect.width / 2}px`;
+                reaction.style.top = `${petRect.top}px`;
+                
+                reactionContainer.appendChild(reaction);
+
+                setTimeout(() => {
+                    reaction.remove();
+                }, 1500); // Eliminar la reacción después de la animación
+            }
+
+            // Posición inicial de Moco en el centro
+            function setInitialPosition() {
+                const screenWidth = window.innerWidth;
+                const screenHeight = window.innerHeight;
+                const petWidth = petContainer.offsetWidth;
+                const petHeight = petContainer.offsetHeight;
+
+                const playableHeight = screenHeight - titleHeight - controlsHeight;
+                const playableTop = titleHeight;
+
+                petContainer.style.left = `${(screenWidth - petWidth) / 2}px`;
+                petContainer.style.top = `${playableTop + (playableHeight - petHeight) / 2}px`;
+            }
+
+            // Función para el movimiento autónomo de Moco
+            function startAutoMovement() {
+                if (autoMoveInterval) clearInterval(autoMoveInterval);
+                autoMoveInterval = setInterval(() => {
+                    if (isInteracting) return;
+                    
+                    const maxX = window.innerWidth - petContainer.offsetWidth;
+                    const maxY = window.innerHeight - petContainer.offsetHeight - controlsHeight; 
+                    
+                    const newX = Math.random() * maxX;
+                    const newY = Math.random() * (maxY - titleHeight) + titleHeight;
+
+                    petContainer.style.transform = `translate(${newX}px, ${newY}px)`;
+                }, 3000); // Mover cada 3 segundos
+            }
+            
+            // Reacciones de los botones
+            feedBtn.addEventListener('click', () => {
+                updateMocoState('feed');
+                showReaction('🍕'); // Muestra la pizza flotante
+                isInteracting = true;
+                if (interactionTimeout) clearTimeout(interactionTimeout);
+                interactionTimeout = setTimeout(() => { 
+                    updateMocoState('normal');
+                    isInteracting = false; 
+                }, 2000);
+            });
+
+            petBtn.addEventListener('click', () => {
+                updateMocoState('pet');
+                showReaction('❤️'); // Muestra el corazón flotante
+                isInteracting = true;
+                if (interactionTimeout) clearTimeout(interactionTimeout);
+                interactionTimeout = setTimeout(() => { 
+                    updateMocoState('normal');
+                    isInteracting = false; 
+                }, 2000);
+            });
+
+            touchBtn.addEventListener('click', () => {
+                const maxX = window.innerWidth - petContainer.offsetWidth;
+                const maxY = window.innerHeight - petContainer.offsetHeight - controlsHeight;
+                const newX = Math.random() * maxX;
+                const newY = Math.random() * (maxY - titleHeight) + titleHeight;
+                petContainer.style.left = `${newX}px`;
+                petContainer.style.top = `${newY}px`;
+                
+                updateMocoState('touch');
+                isInteracting = true;
+                if (interactionTimeout) clearTimeout(interactionTimeout);
+                interactionTimeout = setTimeout(() => { 
+                    updateMocoState('normal');
+                    isInteracting = false; 
+                }, 2000);
+            });
+            
+            // Lógica para arrastrar al gato con el cursor
+            petContainer.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                isInteracting = true;
+                if (interactionTimeout) clearTimeout(interactionTimeout);
+                petContainer.style.transition = 'none';
+                updateMocoState('touch');
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const newX = e.clientX - petContainer.offsetWidth / 2;
+                const newY = e.clientY - petContainer.offsetHeight / 2;
+                petContainer.style.left = `${newX}px`;
+                petContainer.style.top = `${newY}px`;
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    petContainer.style.transition = 'transform 0.5s ease-in-out';
+                    interactionTimeout = setTimeout(() => { 
+                        updateMocoState('normal');
+                        isInteracting = false; 
+                    }, 2000);
+                }
+            });
+            
+            // Lógica para arrastrar en dispositivos táctiles
+            petContainer.addEventListener('touchstart', (e) => {
+                isDragging = true;
+                isInteracting = true;
+                if (interactionTimeout) clearTimeout(interactionTimeout);
+                petContainer.style.transition = 'none';
+                updateMocoState('touch');
+            });
+            
+            document.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const touch = e.touches[0];
+                const newX = touch.clientX - petContainer.offsetWidth / 2;
+                const newY = touch.clientY - petContainer.offsetHeight / 2;
+                petContainer.style.left = `${newX}px`;
+                petContainer.style.top = `${newY}px`;
+            });
+            
+            document.addEventListener('touchend', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    petContainer.style.transition = 'transform 0.5s ease-in-out';
+                    interactionTimeout = setTimeout(() => { 
+                        updateMocoState('normal');
+                        isInteracting = false; 
+                    }, 2000);
+                }
+            });
+
+            // Iniciar la aplicación
+            setInitialPosition();
+            startAutoMovement();
+
+            window.addEventListener('resize', () => {
+                setInitialPosition();
+            });
+        });
+    </script>
+</body>
+</html>
